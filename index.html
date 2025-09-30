@@ -1,0 +1,161 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Weather Forecast Dashboard</title>
+  <style>
+    body {
+      font-family: Arial, sans-serif;
+      background: #eef2f3;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+    }
+    h1 {
+      margin-top: 20px;
+      color: #333;
+    }
+    .search-box {
+      margin: 20px;
+    }
+    input {
+      padding: 8px;
+      font-size: 16px;
+    }
+    button {
+      padding: 8px 12px;
+      font-size: 16px;
+      margin-left: 5px;
+      cursor: pointer;
+    }
+    .weather-container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 15px;
+      margin: 20px;
+    }
+    .card {
+      background: white;
+      border-radius: 8px;
+      padding: 15px;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.2);
+      width: 200px;
+      text-align: center;
+      transition: transform 0.2s;
+    }
+    .card:hover {
+      transform: scale(1.05);
+    }
+    .card img {
+      width: 70px;
+      height: 70px;
+    }
+    .error {
+      color: red;
+      margin-top: 10px;
+    }
+  </style>
+</head>
+<body>
+  <h1>🌤️ Weather Forecast</h1>
+
+  <div class="search-box">
+    <input type="text" id="cityInput" placeholder="Enter city name">
+    <button id="searchBtn">Search</button>
+  </div>
+  <p class="error" id="errorMsg"></p>
+
+  <div class="weather-container" id="weatherContainer"></div>
+
+  <script>
+    const apiKey = "YOUR_API_KEY_HERE";
+    const weatherContainer = document.getElementById("weatherContainer");
+    const cityInput = document.getElementById("cityInput");
+    const searchBtn = document.getElementById("searchBtn");
+    const errorMsg = document.getElementById("errorMsg");
+
+    // Fetch 5-day forecast (Promises)
+    function fetchForecast(city) {
+      return new Promise((resolve, reject) => {
+        fetch(`https://api.openweathermap.org/data/2.5/forecast?q=${city}&appid=${apiKey}&units=metric`)
+          .then(response => {
+            if (!response.ok) {
+              reject("City not found or API error");
+            } else {
+              return response.json();
+            }
+          })
+          .then(data => resolve(data))
+          .catch(() => reject("Network error"));
+      });
+    }
+
+    // Render forecast cards
+    function displayForecast(data) {
+      weatherContainer.innerHTML = "";
+
+      // City header
+      const header = document.createElement("h2");
+      header.textContent = `${data.city.name}, ${data.city.country}`;
+      weatherContainer.appendChild(header);
+
+      // Pick one forecast per day (midday ~ 12:00:00)
+      const dailyData = {};
+      data.list.forEach(entry => {
+        if (entry.dt_txt.includes("12:00:00")) {
+          const date = new Date(entry.dt_txt).toDateString();
+          dailyData[date] = entry;
+        }
+      });
+
+      Object.keys(dailyData).forEach(date => {
+        const forecast = dailyData[date];
+        const iconCode = forecast.weather[0].icon;
+        const iconUrl = `https://openweathermap.org/img/wn/${iconCode}@2x.png`;
+
+        const card = document.createElement("div");
+        card.className = "card";
+        card.innerHTML = `
+          <h3>${date}</h3>
+          <img src="${iconUrl}" alt="${forecast.weather[0].description}">
+          <p>🌡️ Temp: ${forecast.main.temp}°C</p>
+          <p>💧 Humidity: ${forecast.main.humidity}%</p>
+          <p>☁️ ${forecast.weather[0].description}</p>
+        `;
+        weatherContainer.appendChild(card);
+      });
+    }
+
+    // Search button handler
+    searchBtn.addEventListener("click", async () => {
+      const city = cityInput.value.trim();
+      if (city === "") {
+        errorMsg.textContent = "Please enter a city name!";
+        return;
+      }
+      errorMsg.textContent = "";
+      weatherContainer.innerHTML = "";
+      try {
+        const data = await fetchForecast(city);
+        displayForecast(data);
+        localStorage.setItem("lastCity", city);
+      } catch (err) {
+        errorMsg.textContent = err;
+      }
+    });
+
+    // Load last searched city on refresh
+    window.onload = () => {
+      const lastCity = localStorage.getItem("lastCity");
+      if (lastCity) {
+        cityInput.value = lastCity;
+        searchBtn.click();
+      }
+    };
+  </script>
+</body>
+</html>
+
